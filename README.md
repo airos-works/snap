@@ -12,6 +12,19 @@ the OpenGL Kit, the Game Kit, the Translation Kit, the Storage Kit's
 attributes and node monitor, and scripting), written to be read. The
 [API tour](#a-tour-of-the-apis) below says where to look for each.
 
+<!-- airos-ci:latest-builds:start -->
+## Latest builds
+
+Built automatically by air/OS CI from commit `0a954ac` on 2026-12-23 ([all files](https://github.com/airos-works/snap/releases/tag/latest)).
+
+| Architecture | Package |
+|---|---|
+| arm64 | [snap-1.0.0-1-arm64.hpkg](https://github.com/airos-works/snap/releases/download/latest/snap-1.0.0-1-arm64.hpkg) |
+| x86_64 | [snap-1.0.0-1-x86_64.hpkg](https://github.com/airos-works/snap/releases/download/latest/snap-1.0.0-1-x86_64.hpkg) |
+
+Install with `pkgman install <file>`, or copy the file into `/boot/system/packages`. Haiku SDK: x86_64 hrev60207-4682-gb95e8a87e6, arm64 hrev60207-4683-g837d0f9de1.
+<!-- airos-ci:latest-builds:end -->
+
 ## Effects
 
 | Effect | What it does | With sound |
