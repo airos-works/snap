@@ -66,6 +66,7 @@ public:
 private:
 	static	status_t			_RenderThread(void* data);
 			void				_RenderLoop();
+			void				_UpdatePixelSize();
 
 			FrameExchange&		fFrames;
 			SoundAnalysis&		fSound;
@@ -81,6 +82,8 @@ private:
 			int32				fPaused;
 			int32				fWidth;
 			int32				fHeight;
+			int32				fPixelWidth;	// of a frame
+			int32				fPixelHeight;
 };
 
 

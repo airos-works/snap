@@ -10,6 +10,8 @@
 #include <Cursor.h>
 #include <Window.h>
 
+#include <dlfcn.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -23,6 +25,54 @@ namespace snap {
 static const bigtime_t kFrameInterval = 1000000 / 60;
 
 
+/*!	Whether app_server composites the desktop from a buffer per window; holds
+	for as long as app_server runs. */
+static bool
+composited_desktop()
+{
+	static const bool composited = [] {
+		typedef bool (*Query)();
+		Query query = (Query)dlsym(RTLD_DEFAULT, "is_composited_desktop");
+		return query != NULL && query();
+	}();
+	return composited;
+}
+
+
+/*!	On a composited desktop the stage is drawn with the screen's own pixels
+	(BGL_DEVICE_PIXELS), so that the GPU can copy it into the window; the
+	view's would be enlarged by the CPU for every frame. */
+static ulong
+stage_type()
+{
+	ulong type = BGL_RGB | BGL_DOUBLE;
+	if (composited_desktop())
+		type |= 0x10000;	// BGL_DEVICE_PIXELS
+	return type;
+}
+
+
+/*!	BGLView::DrawableSize(), which older OpenGL kits do not have; leaves the
+	sizes alone then. The window is locked. */
+static void
+drawable_size(BGLView* view, int32& width, int32& height)
+{
+	if (!composited_desktop())
+		return;
+	typedef void (*DrawableSize)(BGLView*, uint32*, uint32*);
+	static const DrawableSize drawableSize = (DrawableSize)dlsym(RTLD_DEFAULT,
+		"_ZN7BGLView12DrawableSizeEPjS0_");
+	if (drawableSize == NULL)
+		return;
+	uint32 pixelWidth = 0, pixelHeight = 0;
+	drawableSize(view, &pixelWidth, &pixelHeight);
+	if (pixelWidth > 0 && pixelHeight > 0) {
+		width = pixelWidth;
+		height = pixelHeight;
+	}
+}
+
+
 static const char*
 gl_string(GLenum name)
 {
@@ -34,7 +84,7 @@ gl_string(GLenum name)
 StageView::StageView(FrameExchange& frames, SoundAnalysis& sound)
 	:
 	BGLView(BRect(0, 0, 639, 359), "stage", B_FOLLOW_ALL_SIDES,
-		B_WILL_DRAW | B_FRAME_EVENTS | B_NAVIGABLE, BGL_RGB | BGL_DOUBLE),
+		B_WILL_DRAW | B_FRAME_EVENTS | B_NAVIGABLE, stage_type()),
 	fFrames(frames),
 	fSound(sound),
 	fStateLock("stage state"),
@@ -44,7 +94,9 @@ StageView::StageView(FrameExchange& frames, SoundAnalysis& sound)
 	fQuitting(0),
 	fPaused(0),
 	fWidth(640),
-	fHeight(360)
+	fHeight(360),
+	fPixelWidth(640),
+	fPixelHeight(360)
 {
 }
 
@@ -157,6 +209,7 @@ StageView::AttachedToWindow()
 	fTarget = BMessenger(Window());
 	fWidth = Bounds().IntegerWidth() + 1;
 	fHeight = Bounds().IntegerHeight() + 1;
+	_UpdatePixelSize();
 
 	{
 		BAutolock _(fStateLock);
@@ -196,6 +249,20 @@ StageView::FrameResized(float width, float height)
 	// The render thread sets the viewport from these at its next frame.
 	atomic_set(&fWidth, (int32)width + 1);
 	atomic_set(&fHeight, (int32)height + 1);
+	_UpdatePixelSize();
+}
+
+
+/*!	After BGLView learned of a new size, on the window's thread: the pixels of
+	the next frame, for the render thread. */
+void
+StageView::_UpdatePixelSize()
+{
+	int32 width = Bounds().IntegerWidth() + 1;
+	int32 height = Bounds().IntegerHeight() + 1;
+	drawable_size(this, width, height);
+	atomic_set(&fPixelWidth, width);
+	atomic_set(&fPixelHeight, height);
 }
 
 
@@ -339,7 +406,8 @@ StageView::_RenderLoop()
 
 		const bigtime_t drawStart = system_time();
 		LockGL();
-		renderer->Render(state, width, height);
+		renderer->Render(state, width, height, atomic_get(&fPixelWidth),
+			atomic_get(&fPixelHeight));
 		SwapBuffers();
 		UnlockGL();
 		drawTime += system_time() - drawStart;

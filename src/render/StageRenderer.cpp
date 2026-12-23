@@ -157,7 +157,8 @@ StageRenderer::Init(BString& error)
 
 
 void
-StageRenderer::Render(const StageState& state, int width, int height)
+StageRenderer::Render(const StageState& state, int width, int height,
+	int pixelWidth, int pixelHeight)
 {
 	const bigtime_t now = system_time();
 	const float delta = fLastFrame == 0 ? 1.0f / 60
@@ -181,7 +182,7 @@ StageRenderer::Render(const StageState& state, int width, int height)
 
 	// The view itself.
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
-	glViewport(0, 0, width, height);
+	glViewport(0, 0, pixelWidth, pixelHeight);
 	glClearColor(kBackground.red / 255.0f, kBackground.green / 255.0f,
 		kBackground.blue / 255.0f, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT);

@@ -71,8 +71,11 @@ public:
 								~StageRenderer();
 
 			status_t			Init(BString& error);
+			// The view's size, for the layout, and the frame's in pixels:
+			// more than the view's with BGL_DEVICE_PIXELS.
 			void				Render(const StageState& state, int width,
-									int height);
+									int height, int pixelWidth,
+									int pixelHeight);
 
 	// The grid cell at a point of the view, as last drawn; -1 for none.
 	// Thread safe.
